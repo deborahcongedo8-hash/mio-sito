@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Presenze Dicembre</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:#f2f2f7;font-family:Arial;color:#222}
+h1{text-align:center;font-size:22px}
+.comandi{text-align:center;margin:12px 0}
+button{border:0;border-radius:8px;padding:10px;margin:3px;background:#087df5;color:white;font-size:14px}
+.rosso{background:#e53935}
+.verde{background:#159447}
+.contenitore{overflow:auto;background:white;border-radius:10px}
+table{border-collapse:collapse;min-width:1450px;width:100%}
+th,td{border:1px solid #ccc;padding:4px;text-align:center;white-space:nowrap}
+th{background:#087df5;color:white;position:sticky;top:0;z-index:2}
+th:first-child,td:first-child{position:sticky;left:0;background:#eaf2ff;z-index:3;font-weight:bold}
+select,input{width:100%;min-width:70px;padding:7px;border:1px solid #aaa;border-radius:5px}
+.si{background:#c9f3d2}.no{background:#ffd0d0}.stra{background:#ffe9a8}
+.tot{background:#eee;font-weight:bold}
+.nota{text-align:center;font-size:13px;color:#555}
+</style>
+</head>
+<body>
+
+<h1>Presenze - Dicembre</h1>
+
+<div class="comandi">
+<button onclick="salva()">Salva</button>
+<button class="verde" onclick="backup()">Scarica backup</button>
+<button onclick="ripristina()">Ripristina backup</button>
+<button onclick="window.print()">Stampa</button>
+<button class="rosso" onclick="cancella()">Cancella dati</button>
+</div>
+
+<div class="contenitore">
+<table>
+<thead><tr id="intestazione"></tr></thead>
+<tbody id="corpo"></tbody>
+</table>
+</div>
+
+<p class="nota">
+I dati vengono salvati automaticamente solo su questo telefono e su questo browser.
+</p>
+
+<input id="file" type="file" accept=".json" hidden>
+
+<script>
+const nomi=[
+"Filippo","Tonino","Raffaello","Fabio","Khalil",
+"Gianni","Luciano","Davide","Marco","Tonio"
+];
+
+const chiave="presenze_dicembre_telefono";
+const intestazione=document.getElementById("intestazione");
+const corpo=document.getElementById("corpo");
+
+intestazione.innerHTML="<th>Dipendente</th>"+
+Array.from({length:31},(_,i)=>`<th>${i+1}</th>`).join("")+
+"<th>Totale SI</th><th>Totale NO</th><th>Ore straord.</th><th>Acconti €</th>";
+
+nomi.forEach((nome,r)=>{
+ let tr=document.createElement("tr");
+ tr.innerHTML=`<td>${nome}</td>`;
+
+ for(let g=1;g<=31;g++){
+  let td=document.createElement("td");
+  let s=document.createElement("select");
+  s.dataset.r=r;s.dataset.g=g;
+  s.innerHTML=`
+  <option value=""></option>
+  <option value="SI">SI</option>
+  <option value="NO">NO</option>
+  <option value="STRAORDINARIO">STRAORDINARIO</option>`;
+  s.onchange=()=>{colore(s);totale(r);salva()};
+  td.appendChild(s);tr.appendChild(td);
+ }
+
+ tr.innerHTML+=`
+ <td class="tot" id="si${r}">0</td>
+ <td class="tot" id="no${r}">0</td>
+ <td><input type="number" min="0" step=".5" data-ore="${r}" placeholder="Ore"></td>
+ <td><input type="number" min="0" step=".01" data-euro="${r}" placeholder="€"></td>`;
+
+ corpo.appendChild(tr);
+});
+
+document.querySelectorAll("input").forEach(x=>x.oninput=salva);
+
+function colore(s){
+ s.className="";
+ if(s.value==="SI")s.className="si";
+ if(s.value==="NO")s.className="no";
+ if(s.value==="STRAORDINARIO")s.className="stra";
+}
+
+function totale(r){
+ let si=0,no=0;
+ document.querySelectorAll(`select[data-r="${r}"]`).forEach(s=>{
+  if(s.value==="SI")si++;
+  if(s.value==="NO")no++;
+ });
+ document.getElementById("si"+r).textContent=si;
+ document.getElementById("no"+r).textContent=no;
+}
+
+function dati(){
+ let d={};
+ document.querySelectorAll("select,input").forEach((x,i)=>d[i]=x.value);
+ return d;
+}
+
+function salva(){
+ localStorage.setItem(chiave,JSON.stringify(dati()));
+}
+
+function carica(){
+ let testo=localStorage.getItem(chiave);
+ if(!testo)return;
+ let d=JSON.parse(testo);
+ document.querySelectorAll("select,input").forEach((x,i)=>{
+  if(d[i]!==undefined)x.value=d[i];
+  if(x.tagName==="SELECT")colore(x);
+ });
+ nomi.forEach((_,r)=>totale(r));
+}
+
+function cancella(){
+ if(confirm("Cancellare tutti i dati?")){
+  localStorage.removeItem(chiave);
+  location.reload();
+ }
+}
+
+function backup(){
+ let blob=new Blob([JSON.stringify(dati())],{type:"application/json"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="backup_presenze_dicembre.json";
+ a.click();
+}
+
+function ripristina(){
+ document.getElementById("file").click();
+}
+
+document.getElementById("file").onchange=e=>{
+ let file=e.target.files[0];
+ if(!file)return;
+ let lettore=new FileReader();
+ lettore.onload=()=>{
+  localStorage.setItem(chiave,lettore.result);
+  location.reload();
+ };
+ lettore.readAsText(file);
+};
+
+carica();
+</script>
+</body>
+</html>
